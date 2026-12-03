@@ -13,6 +13,10 @@ elseif (IOS AND (CMAKE_OSX_SYSROOT MATCHES "iphonesimulator" OR ARCHITECTURE STR
 	set(FFMPEG_PREBUILTS_NAME "ffmpeg-ios-simulator")
 elseif (IOS)
 	set(FFMPEG_PREBUILTS_NAME "ffmpeg-ios")
+elseif (TVOS)
+	# No published tvOS zip. build_vita3k.sh compiles the same feature set into this directory.
+	set(FFMPEG_PREBUILTS_NAME "ffmpeg-tvos")
+	set(FFMPEG_TVOS_LOCAL ON)
 elseif (CMAKE_SYSTEM_NAME STREQUAL "Darwin")
 	set(FFMPEG_PREBUILTS_NAME "ffmpeg-macos")
 elseif (CMAKE_SYSTEM_NAME STREQUAL "FreeBSD")
@@ -49,8 +53,12 @@ execute_process(
 	OUTPUT_VARIABLE FFMPEG_GIT_SHA
 	OUTPUT_STRIP_TRAILING_WHITESPACE)
 
-# Download prebuilt ffmpeg
-if(NOT EXISTS "${CMAKE_BINARY_DIR}/external/ffmpeg.zip")
+# Download prebuilt ffmpeg. tvOS libraries are produced by build_vita3k.sh before configure.
+if(FFMPEG_TVOS_LOCAL)
+	if(NOT EXISTS "${CMAKE_BINARY_DIR}/external/ffmpeg/lib/libavcodec.a")
+		message(FATAL_ERROR "tvOS FFmpeg static libraries are missing under external/ffmpeg/lib")
+	endif()
+elseif(NOT EXISTS "${CMAKE_BINARY_DIR}/external/ffmpeg.zip")
 message(STATUS "Downloading FFMPEG prebuilt ${FFMPEG_PREBUILTS_NAME} for commit ${FFMPEG_GIT_SHA}...")
 	file(DOWNLOAD https://github.com/Vita3K/ffmpeg-core/releases/download/${FFMPEG_GIT_SHA}/${FFMPEG_PREBUILTS_NAME}
 		"${CMAKE_BINARY_DIR}/external/ffmpeg.zip" SHOW_PROGRESS
@@ -62,7 +70,7 @@ message(STATUS "Downloading FFMPEG prebuilt ${FFMPEG_PREBUILTS_NAME} for commit 
 	endif()
 endif()
 
-if(NOT EXISTS "${CMAKE_BINARY_DIR}/external/ffmpeg/lib")
+if(NOT FFMPEG_TVOS_LOCAL AND NOT EXISTS "${CMAKE_BINARY_DIR}/external/ffmpeg/lib")
 	file(MAKE_DIRECTORY "${CMAKE_BINARY_DIR}/external/ffmpeg/lib")
 	execute_process(COMMAND ${CMAKE_COMMAND} -E tar xzf "${CMAKE_BINARY_DIR}/external/ffmpeg.zip"
 		WORKING_DIRECTORY "${CMAKE_BINARY_DIR}/external/ffmpeg/lib")
